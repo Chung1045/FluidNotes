@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,6 +28,8 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Link
@@ -39,13 +40,13 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +57,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -69,6 +75,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
@@ -175,6 +182,7 @@ fun EditViewScreen(
     val baseScrimHeight = if (isLargeDevice()) 20.dp else 80.dp
 
     val titleFocusRequester = remember { FocusRequester() }
+    val contentFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     var showTrashDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -251,10 +259,30 @@ fun EditViewScreen(
 
             BasicTextField(
                 value = noteTitle,
-                onValueChange = onTitleChange,
+                onValueChange = { newValue ->
+                    val sanitized = newValue.replace("\r\n", "").replace("\n", "").replace("\r", "")
+                    onTitleChange(sanitized)
+                },
+                singleLine = true,
+                maxLines = 1,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(
+                    onNext = { contentFocusRequester.requestFocus() }
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(titleFocusRequester),
+                    .focusRequester(titleFocusRequester)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount > 0) {
+                            return@onPreviewKeyEvent false
+                        }
+                        if (event.key == Key.Enter || event.key == Key.NumPadEnter) {
+                            contentFocusRequester.requestFocus()
+                            true
+                        } else {
+                            false
+                        }
+                    },
                 interactionSource = titleInteractionSource,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 textStyle = TextStyle(
@@ -268,7 +296,7 @@ fun EditViewScreen(
                         value = noteTitle,
                         innerTextField = innerTextField,
                         enabled = true,
-                        singleLine = false,
+                        singleLine = true,
                         visualTransformation = VisualTransformation.None,
                         interactionSource = titleInteractionSource,
                         contentPadding = PaddingValues(vertical = 8.dp),
@@ -304,6 +332,7 @@ fun EditViewScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
+                    .focusRequester(contentFocusRequester)
                     .bringIntoViewRequester(contentBringIntoViewRequester)
                     .onFocusChanged { isContentFocused = it.isFocused },
                 textStyle = TextStyle(

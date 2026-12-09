@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -29,10 +30,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -43,6 +46,7 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
+import kotlin.math.roundToInt
 
 /**
  * Optional anchor offsets (distance from the top/end edge of the menu's container to the
@@ -58,6 +62,7 @@ fun AppDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    anchorOffset: Offset? = null,
     hazeState: HazeState? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -79,27 +84,41 @@ fun AppDropdownMenu(
                 }
         ) {
             val anchor = LocalDropdownAnchor.current
-            val topPadding = anchor?.top ?: (46 * getUIScale()).dp
-            val horizontalPadding = anchor?.end ?: (16 * getUIScale()).dp
-
             val menuShape = RoundedCornerShape(26.dp)
             val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)
+            val origin = if (anchorOffset != null) TransformOrigin(0f, 0f) else TransformOrigin(1f, 0f)
+
+            val positionModifier = if (anchorOffset != null) {
+                Modifier
+                    .align(Alignment.TopStart)
+                    .offset {
+                        IntOffset(
+                            x = anchorOffset.x.roundToInt(),
+                            y = anchorOffset.y.roundToInt()
+                        )
+                    }
+            } else {
+                val topPadding = anchor?.top ?: (46 * getUIScale()).dp
+                val horizontalPadding = anchor?.end ?: (16 * getUIScale()).dp
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = topPadding, end = horizontalPadding)
+            }
 
             Surface(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = topPadding, end = horizontalPadding)
+                    .then(positionModifier)
                     .width(IntrinsicSize.Max)
                     .widthIn(min = 200.dp)
                     .animateEnterExit(
                         enter = scaleIn(
                             initialScale = 0.85f,
-                            transformOrigin = TransformOrigin(1f, 0f),
+                            transformOrigin = origin,
                             animationSpec = tween(250)
                         ),
                         exit = scaleOut(
                             targetScale = 0.90f,
-                            transformOrigin = TransformOrigin(1f, 0f),
+                            transformOrigin = origin,
                             animationSpec = tween(200)
                         )
                     )

@@ -23,11 +23,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,9 +63,11 @@ fun NoteCard(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onCheckedChange: (() -> Unit)? = null,
+    onSecondaryClick: ((Offset) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val currentOnSecondaryClick by rememberUpdatedState(onSecondaryClick)
     val shape = MaterialTheme.shapes.medium
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -64,6 +77,8 @@ fun NoteCard(
     }.collectAsState(initial = noteId != 0 && OpenNoteState.openNoteId.collectAsState().value == noteId)
     val showAsOpen = isActive && isLargeDevice()
     val highlighted = isSelected || showAsOpen
+
+    var cardCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     val openNote = {
         if (!showAsOpen) {
@@ -91,6 +106,23 @@ fun NoteCard(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(shape)
+            .onGloballyPositioned { cardCoordinates = it }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                            val handler = currentOnSecondaryClick
+                            if (handler != null) {
+                                val localPos = event.changes.firstOrNull()?.position ?: Offset.Zero
+                                val rootPos = cardCoordinates?.positionInRoot()?.plus(localPos) ?: localPos
+                                event.changes.forEach { it.consume() }
+                                handler(rootPos)
+                            }
+                        }
+                    }
+                }
+            }
             .combinedClickable(
                 onClick = onClick ?: openNote,
                 onLongClick = onLongClick

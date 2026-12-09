@@ -2,6 +2,7 @@ package com.chung.fluidnotes.views
 
 import android.app.Activity
 import android.content.Intent
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -9,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,8 +43,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
@@ -67,6 +82,7 @@ import com.chung.fluidnotes.views.components.GradientTopBarMode
 import com.chung.fluidnotes.views.components.NoteCard
 import com.chung.fluidnotes.views.components.NoteCardSkeleton
 import com.chung.fluidnotes.views.components.TopScrim
+import com.chung.fluidnotes.views.components.dropmenu.CursorGeneralDropMenu
 import com.chung.fluidnotes.views.components.gradientTopBarHeight
 import com.chung.fluidnotes.views.components.selectiontoolbar.SelectedItemCountToolbar
 import com.chung.fluidnotes.views.components.selectiontoolbar.rememberSelectionState
@@ -86,6 +102,20 @@ fun HomeScreenView(
     onTrashNotes: (List<Int>) -> Unit = {}
 ) {
     val displayedNotes = rememberLastNonEmpty(notes)
+    val contentState = when {
+        isLoading -> NotesContentState.Loading
+        notes.isEmpty() -> NotesContentState.Empty
+        else -> NotesContentState.Content
+    }
+
+    val gridFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(contentState) {
+        if (contentState == NotesContentState.Content) {
+            gridFocusRequester.requestFocus()
+        }
+    }
+
     val hazeState = rememberHazeState()
     // Separate state for the nav drawer's glass: its source is the WHOLE screen
     // (top bar, FAB, scrims included), not just the notes grid.
@@ -113,6 +143,9 @@ fun HomeScreenView(
     }
 
     var showTrashDialog by remember { mutableStateOf(false) }
+    var contextMenuNoteId by remember { mutableStateOf<Int?>(null) }
+    var contextMenuOffset by remember { mutableStateOf(Offset.Zero) }
+    var hostCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val selection = rememberSelectionState()
 
     val onSettingsClick = {
@@ -130,6 +163,22 @@ fun HomeScreenView(
             OpenNoteState.requestClose(listOf(openId))
         }
         context.startActivity(Intent(context, TrashedNotesActivity::class.java))
+    }
+
+    fun keyToggleSelectAll() {
+        if (drawerActive) return
+        val allNoteIds = displayedNotes.map { it.id }
+        if (allNoteIds.isEmpty()) return
+
+        val allSelected = selection.isSelecting && allNoteIds.all { it in selection.selectedIds }
+        if (allSelected) {
+            selection.deselectAll()
+        } else {
+            if (!selection.isSelecting) {
+                selection.start(allNoteIds.first())
+            }
+            selection.selectAll(allNoteIds)
+        }
     }
 
     LaunchedEffect(notes) {
@@ -152,6 +201,7 @@ fun HomeScreenView(
         Box(
             modifier = modifier
                 .fillMaxSize()
+                .onGloballyPositioned { hostCoordinates = it }
                 .hazeSource(drawerHazeState)
                 .background(MaterialTheme.colorScheme.background)
         ) {
@@ -192,7 +242,21 @@ fun HomeScreenView(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .hazeSource(hazeState),
+                        .hazeSource(hazeState)
+                        .focusRequester(gridFocusRequester)
+                        .focusable()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount > 0) {
+                                return@onPreviewKeyEvent false
+                            }
+                            if ((event.isCtrlPressed || event.isMetaPressed) && event.key == Key.A) {
+                                Log.d("FluidNotes", "Ctrl/Cmd+A pressed, notes=${displayedNotes.size}")
+                                keyToggleSelectAll()
+                                true
+                            } else {
+                                false
+                            }
+                        },
                     contentAlignment = Alignment.TopCenter
                 ) {
                     val contentState = when {
@@ -295,6 +359,13 @@ fun HomeScreenView(
                                             },
                                             onLongClick = { if (!drawerActive) selection.start(note.id) },
                                             onCheckedChange = { if (!drawerActive) selection.start(note.id) },
+                                            onSecondaryClick = { rootOffset ->
+                                                if (!drawerActive) {
+                                                    val hostRoot = hostCoordinates?.positionInRoot() ?: Offset.Zero
+                                                    contextMenuOffset = rootOffset - hostRoot
+                                                    contextMenuNoteId = note.id
+                                                }
+                                            },
                                             modifier = Modifier.animateItem()
                                         )
                                     }
@@ -361,6 +432,31 @@ fun HomeScreenView(
                     }
                 )
             }
+
+            // Right-click context menu (shown at screen level, not inside the card)
+            CursorGeneralDropMenu(
+                hazeState = hazeState,
+                isTrashedView = false,
+                expanded = contextMenuNoteId != null,
+                anchorOffset = contextMenuOffset,
+                onDismissRequest = { contextMenuNoteId = null },
+                onSelectClick = {
+                    contextMenuNoteId?.let { id ->
+                        if (!drawerActive) selection.start(id)
+                    }
+                    contextMenuNoteId = null
+                },
+                onShareClick = {
+                    // TODO: implement share for contextMenuNoteId
+                    contextMenuNoteId = null
+                },
+                onTrashClick = {
+                    contextMenuNoteId?.let { id ->
+                        onTrashNotes(listOf(id))
+                    }
+                    contextMenuNoteId = null
+                }
+            )
 
             BottomActionBar(
                 hazeState = hazeState,
