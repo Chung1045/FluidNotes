@@ -26,6 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -43,6 +47,7 @@ import com.chung.fluidnotes.views.components.GradientTopBarMode
 import com.chung.fluidnotes.views.components.NoteCard
 import com.chung.fluidnotes.views.components.NoteCardSkeleton
 import com.chung.fluidnotes.views.components.TopScrim
+import com.chung.fluidnotes.views.components.dropmenu.CursorGeneralDropMenu
 import com.chung.fluidnotes.views.components.selectiontoolbar.SelectedItemCountToolbar
 import com.chung.fluidnotes.views.components.selectiontoolbar.rememberSelectionState
 import com.chung.fluidnotes.views.dialogs.DeleteDialog
@@ -72,15 +77,26 @@ fun TrashedNotesView(
         List(12) { random.nextInt(120, 231).dp }
     }
 
-    var showDeleteDialog by remember { mutableStateOf(false) }
-
+    var contextMenuNoteId by remember { mutableStateOf<Int?>(null) }
+    var contextMenuOffset by remember { mutableStateOf(Offset.Zero) }
+    var hostCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val selection = rememberSelectionState()
+
+    var deleteTargetIds by remember { mutableStateOf<List<Int>>(emptyList()) }
+
+    // Right-clicking a selected note acts on the whole selection; otherwise just that note
+    fun targetsFor(id: Int): List<Int> =
+        if (selection.isSelecting && id in selection.selectedIds) selection.selectedIds.toList()
+        else listOf(id)
 
     LaunchedEffect(notes) {
         selection.retainOnly(notes.orEmpty().map { it.id })
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier
+        .fillMaxSize()
+        .onGloballyPositioned { hostCoordinates = it }
+    ) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
             Box(
                 modifier = Modifier
@@ -192,6 +208,11 @@ fun TrashedNotesView(
                                         onClick = if (selection.isSelecting) ({ selection.toggle(note.id) }) else null,
                                         onLongClick = { selection.start(note.id) },
                                         onCheckedChange = { selection.start(note.id) },
+                                        onSecondaryClick = { rootOffset ->
+                                            val hostRoot = hostCoordinates?.positionInRoot() ?: Offset.Zero
+                                            contextMenuOffset = rootOffset - hostRoot
+                                            contextMenuNoteId = note.id
+                                        },
                                         modifier = Modifier.animateItem()
                                     )
                                 }
@@ -236,17 +257,48 @@ fun TrashedNotesView(
             }
         }
 
-        if (showDeleteDialog) {
+        if (deleteTargetIds.isNotEmpty()) {
             DeleteDialog(
-                count = selection.count,
-                onDismissRequest = { showDeleteDialog = false },
+                count = deleteTargetIds.size,
+                onDismissRequest = { deleteTargetIds = emptyList() },
                 onConfirmation = {
-                    onDeleteNotes(selection.selectedIds.toList())
-                    showDeleteDialog = false
-                    selection.clear()
+                    val ids = deleteTargetIds
+                    deleteTargetIds = emptyList()
+                    onDeleteNotes(ids)
+                    if (selection.selectedIds.all { it in ids }) selection.clear()
                 }
             )
         }
+
+        CursorGeneralDropMenu(
+            hazeState = hazeState,
+            isInSelectMode = selection.isSelecting,
+            isTrashedView = true,
+            expanded = contextMenuNoteId != null,
+            anchorOffset = contextMenuOffset,
+            onDismissRequest = { contextMenuNoteId = null },
+            onSelectClick = {
+                contextMenuNoteId?.let { id ->
+                    selection.start(id)
+                }
+                contextMenuNoteId = null
+            },
+            onRecoverClick = {
+                val id = contextMenuNoteId
+                contextMenuNoteId = null
+                if (id != null) {
+                    val ids = targetsFor(id)
+                    onRestoreNotes(ids)
+                    if (selection.selectedIds.all { it in ids }) selection.clear()
+                }
+            },
+            onDeleteClick = {
+                val id = contextMenuNoteId
+                contextMenuNoteId = null
+                if (id != null) deleteTargetIds = targetsFor(id)
+            },
+            selectionCount = selection.count
+        )
 
         BottomActionBar(
             hazeState = hazeState,
@@ -254,10 +306,11 @@ fun TrashedNotesView(
             selectedCount = selection.count,
             visible = selection.isSelecting,
             onDeleteClick = {
-                showDeleteDialog = true
+                deleteTargetIds = selection.selectedIds.toList()
             },
             onRestoreClick = {
                 onRestoreNotes(selection.selectedIds.toList())
+                selection.clear()
             }
         )
     }
