@@ -72,6 +72,7 @@ import com.chung.fluidnotes.activity.TrashedNotesActivity
 import com.chung.fluidnotes.data.NoteItem
 import com.chung.fluidnotes.ui.theme.AppTheme
 import com.chung.fluidnotes.utils.OpenNoteState
+import com.chung.fluidnotes.utils.ShareIntentHandler
 import com.chung.fluidnotes.utils.isLargeDevice
 import com.chung.fluidnotes.utils.rememberLastNonEmpty
 import com.chung.fluidnotes.views.components.AppNavDrawer
@@ -142,7 +143,7 @@ fun HomeScreenView(
         scope.launch { drawerState.close() }
     }
 
-    var showTrashDialog by remember { mutableStateOf(false) }
+    var trashTargetIds by remember { mutableStateOf<List<Int>>(emptyList()) }
     var contextMenuNoteId by remember { mutableStateOf<Int?>(null) }
     var contextMenuOffset by remember { mutableStateOf(Offset.Zero) }
     var hostCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -421,14 +422,16 @@ fun HomeScreenView(
                 }
             }
 
-            if (showTrashDialog) {
+            if (trashTargetIds.isNotEmpty()) {
                 TrashDialog(
-                    count = selection.count,
-                    onDismissRequest = { showTrashDialog = false },
+                    count = trashTargetIds.size,
+                    onDismissRequest = { trashTargetIds = emptyList() },
                     onConfirmation = {
-                        onTrashNotes(selection.selectedIds.toList())
-                        showTrashDialog = false
-                        selection.clear()
+                        val ids = trashTargetIds
+                        trashTargetIds = emptyList()
+                        onTrashNotes(ids)
+                        // Only leave select mode if everything selected was just trashed
+                        if (selection.selectedIds.all { it in ids }) selection.clear()
                     }
                 )
             }
@@ -436,6 +439,7 @@ fun HomeScreenView(
             // Right-click context menu (shown at screen level, not inside the card)
             CursorGeneralDropMenu(
                 hazeState = hazeState,
+                isInSelectMode = selection.isSelecting,
                 isTrashedView = false,
                 expanded = contextMenuNoteId != null,
                 anchorOffset = contextMenuOffset,
@@ -447,23 +451,34 @@ fun HomeScreenView(
                     contextMenuNoteId = null
                 },
                 onShareClick = {
-                    // TODO: implement share for contextMenuNoteId
+                    val noteId = contextMenuNoteId
                     contextMenuNoteId = null
+                    ShareIntentHandler.shareNote(context, noteId, displayedNotes)
                 },
                 onTrashClick = {
-                    contextMenuNoteId?.let { id ->
-                        onTrashNotes(listOf(id))
-                    }
+                    val id = contextMenuNoteId
                     contextMenuNoteId = null
-                }
+                    if (id != null) {
+                        trashTargetIds =
+                            if (selection.isSelecting && id in selection.selectedIds) {
+                                selection.selectedIds.toList()   // right-clicked a selected note: trash the whole selection
+                            } else {
+                                listOf(id)                       // otherwise just that note
+                            }
+                    }
+                },
+                selectionCount = selection.count
             )
 
             BottomActionBar(
                 hazeState = hazeState,
                 selectedCount = selection.count,
                 visible = selection.isSelecting,
+                onShareClick = {
+                    ShareIntentHandler.shareNote(context, selection.selectedIds.singleOrNull(), displayedNotes)
+                },
                 onTrashClick = {
-                    showTrashDialog = true
+                    trashTargetIds = selection.selectedIds.toList()
                 }
             )
         }

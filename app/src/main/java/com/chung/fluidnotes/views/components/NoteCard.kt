@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.chung.fluidnotes.activity.NoteEditViewActivity
 import com.chung.fluidnotes.ui.theme.AppTheme
@@ -98,8 +100,9 @@ fun NoteCard(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
         border = BorderStroke(
-            width = if (highlighted) 3.dp else 1.dp,
+            width = if (highlighted || isHovered) 3.dp else 1.dp,
             color = if (highlighted) AppTheme.controlsTint
+            else if (isHovered) AppTheme.controlsTint.copy(alpha = 0.4f)
             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
         ),
         modifier = modifier
@@ -182,7 +185,7 @@ fun NoteCard(
                     onCheckedChange = { onCheckedChange?.invoke() },
                     colors = CheckboxDefaults.colors(
                         checkedColor = AppTheme.controlsTint,
-                        uncheckedColor = Color.White,
+                        uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         checkmarkColor = MaterialTheme.colorScheme.onPrimary
                     )
                 )
@@ -191,8 +194,65 @@ fun NoteCard(
     }
 }
 
-@Preview
+@Composable
+private fun NoteCardPreviewContent() {
+    val now = System.currentTimeMillis()
+
+    Column(
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.background)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Normal: title + body + timestamp
+        NoteCard(
+            noteTitle = "Grocery list",
+            noteContent = "Eggs, oat milk, spinach, rice, soy sauce, green onions",
+            noteLastEditTimestamp = now - 5 * 60_000L
+        )
+
+        // Title only
+        NoteCard(
+            noteTitle = "Call dentist",
+            noteLastEditTimestamp = now - 3 * 60 * 60_000L
+        )
+
+        // Body only, no timestamp
+        NoteCard(
+            noteContent = "Quick thought without a title. Checking how the card looks when the title is missing."
+        )
+
+        // Long content: tests the 2-line title / 6-line body ellipsis
+        NoteCard(
+            noteTitle = "A very long note title that should wrap onto a second line and then get cut off with an ellipsis",
+            noteContent = List(12) { "This is a long line of body text." }.joinToString(" "),
+            noteLastEditTimestamp = now - 2 * 24 * 60 * 60_000L
+        )
+
+        // Selection mode, unselected
+        NoteCard(
+            noteTitle = "Selection mode",
+            noteContent = "Checkbox visible, not selected",
+            noteLastEditTimestamp = now - 60_000L,
+            isSelecting = true
+        )
+
+        // Selected: highlighted border + checked box
+        NoteCard(
+            noteTitle = "Selected note",
+            noteContent = "Thick tinted border, checkbox checked",
+            noteLastEditTimestamp = now - 10 * 60_000L,
+            isSelecting = true,
+            isSelected = true
+        )
+    }
+}
+
+@PreviewLightDark
 @Composable
 fun NoteCardPreview() {
-    NoteCard()
+    // Replace with your app's theme composable so AppTheme.controlsTint etc. resolve properly
+    AppTheme {
+        NoteCardPreviewContent()
+    }
 }

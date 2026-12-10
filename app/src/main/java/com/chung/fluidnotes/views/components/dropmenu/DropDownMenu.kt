@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -31,11 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -59,6 +61,7 @@ val LocalDropdownAnchor = compositionLocalOf<DropdownAnchor?> { null }
 
 @Composable
 fun AppDropdownMenu(
+    isContextMenu: Boolean = false,
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
@@ -85,17 +88,43 @@ fun AppDropdownMenu(
         ) {
             val anchor = LocalDropdownAnchor.current
             val menuShape = RoundedCornerShape(26.dp)
-            val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)
+            val containerColor = if (isContextMenu) {
+                Color.Black.copy(alpha = 0.05f)
+                    .compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .copy(alpha = 0.95f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)
+            }
             val origin = if (anchorOffset != null) TransformOrigin(0f, 0f) else TransformOrigin(1f, 0f)
+
+            val edgeMarginPx = with(LocalDensity.current) { 8.dp.roundToPx() }
 
             val positionModifier = if (anchorOffset != null) {
                 Modifier
                     .align(Alignment.TopStart)
-                    .offset {
-                        IntOffset(
-                            x = anchorOffset.x.roundToInt(),
-                            y = anchorOffset.y.roundToInt()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val maxW = constraints.maxWidth
+                        val maxH = constraints.maxHeight
+
+                        var x = anchorOffset.x.roundToInt()
+                        var y = anchorOffset.y.roundToInt()
+
+                        // Flip to the left of / above the cursor when it would overflow
+                        if (x + placeable.width + edgeMarginPx > maxW) x -= placeable.width
+                        if (y + placeable.height + edgeMarginPx > maxH) y -= placeable.height
+
+                        // Final safety clamp (tiny windows, cursor near a corner)
+                        x = x.coerceIn(
+                            edgeMarginPx,
+                            (maxW - placeable.width - edgeMarginPx).coerceAtLeast(edgeMarginPx)
                         )
+                        y = y.coerceIn(
+                            edgeMarginPx,
+                            (maxH - placeable.height - edgeMarginPx).coerceAtLeast(edgeMarginPx)
+                        )
+
+                        layout(maxW, maxH) { placeable.place(x, y) }
                     }
             } else {
                 val topPadding = anchor?.top ?: (46 * getUIScale()).dp

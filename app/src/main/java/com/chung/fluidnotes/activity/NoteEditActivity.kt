@@ -89,6 +89,7 @@ class NoteEditViewActivity : ComponentActivity() {
                 EditViewScreen(
                     isExistingNote = isExistingNote,
                     isTrashedView = isTrashed,
+                    noteID = noteId,
                     noteTitle = noteTitle,
                     noteContent = noteContent,
                     noteLastEdit = noteLastEdit,

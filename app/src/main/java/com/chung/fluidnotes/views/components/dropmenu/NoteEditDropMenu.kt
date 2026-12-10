@@ -21,10 +21,10 @@ internal fun NoteEditDropMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    onTrashClick: () -> Unit = {},
-    onRecoverClick: () -> Unit = {},
     onDeleteClick: () -> Unit = {},
-
+    onRecoverClick: () -> Unit = {},
+    onShareClick: () -> Unit = {},
+    onTrashClick: () -> Unit = {},
 ) {
     AppDropdownMenu(
         expanded = expanded,
@@ -33,6 +33,14 @@ internal fun NoteEditDropMenu(
         modifier = modifier
     ) {
         if (!isTrashedView) {
+            AppDropdownMenuItem(
+                text = "Share",
+                onClick = {
+                    onDismissRequest()
+                    onShareClick()
+                }
+            )
+
             AppDropdownMenuItem(
                 text = "Trash",
                 onClick = {

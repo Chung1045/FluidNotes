@@ -90,6 +90,7 @@ import androidx.core.net.toUri
 import androidx.window.embedding.SplitController
 import androidx.window.layout.WindowMetricsCalculator
 import com.chung.fluidnotes.ui.theme.AppTheme
+import com.chung.fluidnotes.utils.ShareIntentHandler
 import com.chung.fluidnotes.utils.Utils
 import com.chung.fluidnotes.utils.isLargeDevice
 import com.chung.fluidnotes.views.components.GradientTopBar
@@ -151,6 +152,7 @@ private fun rememberIsInSplit(): Boolean {
 fun EditViewScreen(
     isExistingNote: Boolean = true,
     isTrashedView: Boolean = false,
+    noteID: Int,
     noteTitle: String,
     noteContent: TextFieldValue,
     noteLastEdit: Long = System.currentTimeMillis(),
@@ -163,6 +165,7 @@ fun EditViewScreen(
     onShowMenuChange: (Boolean) -> Unit,
     showMenu: Boolean,
 ) {
+    val context = LocalContext.current
 
     val scrollState = rememberScrollState()
     val hazeState = rememberHazeState()
@@ -388,9 +391,17 @@ fun EditViewScreen(
                     expanded = showMenu,
                     onDismissRequest = { onShowMenuChange(false) },
                     isTrashedView = isTrashedView,
-                    onTrashClick = { showTrashDialog = true },
+                    onDeleteClick = { showDeleteDialog = true },
                     onRecoverClick = onRecoverClick,
-                    onDeleteClick = { showDeleteDialog = true }
+                    onShareClick = {
+                        onShowMenuChange(false)
+                        ShareIntentHandler.shareNote(
+                            context = context,
+                            title = noteTitle,
+                            content = noteContent.text
+                        )
+                    },
+                    onTrashClick = { showTrashDialog = true },
                 ) },
             showMenu = showMenu,
             onShowMenuChange = onShowMenuChange
@@ -514,6 +525,7 @@ fun EditViewScreenPreview() {
     AppTheme {
         EditViewScreen(
             isExistingNote = true,
+            noteID = 1234,
             noteTitle = "Sample Title",
             noteContent = TextFieldValue("Sample content..."),
             noteLastEdit = System.currentTimeMillis(),
@@ -532,6 +544,7 @@ fun EditViewScreenPreviewII() {
     AppTheme {
         EditViewScreen(
             isExistingNote = true,
+            noteID = 1234,
             noteTitle = "Sample Title",
             noteContent = TextFieldValue("Sample content..."),
             noteLastEdit = System.currentTimeMillis(),

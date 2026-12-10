@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.disable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.chung.fluidnotes.R
@@ -19,10 +20,12 @@ import dev.chrisbanes.haze.rememberHazeState
 internal fun CursorGeneralDropMenu(
     hazeState: HazeState,
     isTrashedView: Boolean = false,
+    isInSelectMode: Boolean = false,
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     anchorOffset: Offset? = null,
+    selectionCount: Int = 0,
     onSelectClick: () -> Unit = {},
     onShareClick: () -> Unit = {},
     onTrashClick: () -> Unit = {},
@@ -30,47 +33,51 @@ internal fun CursorGeneralDropMenu(
     onDeleteClick: () -> Unit = {},
 ) {
     AppDropdownMenu(
+        isContextMenu = true,
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         hazeState = hazeState,
         anchorOffset = anchorOffset,
         modifier = modifier
     ) {
-        AppDropdownMenuItem(
-            text = "Select",
-            onClick = {
-                onDismissRequest()
-                onSelectClick()
-            }
-        )
+        if (!isInSelectMode) {
+            AppDropdownMenuItem(
+                text = "Select",
+                onClick = {
+                    onSelectClick()
+                    onDismissRequest()
+                }
+            )
+        }
         if (!isTrashedView) {
             AppDropdownMenuItem(
                 text = "Share",
                 onClick = {
-                    onDismissRequest()
                     onShareClick()
-                }
+                    onDismissRequest()
+                },
+                enabled = (selectionCount <= 1)
             )
             AppDropdownMenuItem(
                 text = "Trash",
                 onClick = {
-                    onDismissRequest()
                     onTrashClick()
+                    onDismissRequest()
                 }
             )
         } else {
             AppDropdownMenuItem(
                 text = "Recover",
                 onClick = {
-                    onDismissRequest()
                     onRecoverClick()
+                    onDismissRequest()
                 }
             )
             AppDropdownMenuItem(
                 text = "Delete",
                 onClick = {
-                    onDismissRequest()
                     onDeleteClick()
+                    onDismissRequest()
                 }
             )
         }
