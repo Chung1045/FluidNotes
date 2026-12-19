@@ -16,14 +16,11 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import androidx.window.embedding.ActivityEmbeddingController
-import androidx.window.embedding.SplitController
 import com.chung.fluidnotes.FluidNotesApp
 import com.chung.fluidnotes.data.NoteViewModel
 import com.chung.fluidnotes.ui.theme.AppTheme
 import com.chung.fluidnotes.utils.OpenNoteState
 import com.chung.fluidnotes.views.EditViewScreen
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class NoteEditViewActivity : ComponentActivity() {
@@ -73,23 +70,16 @@ class NoteEditViewActivity : ComponentActivity() {
                 val noteTitle by viewModel.title.collectAsState()
                 val noteContent by viewModel.content.collectAsState()
                 val noteLastEdit by viewModel.lastEdit.collectAsState()
+                val isExpanded by OpenNoteState.editorExpanded.collectAsState()
 
                 var showMenu by remember { mutableStateOf(false) }
 
                 // Detect if the view is in split view
                 val activity = this@NoteEditViewActivity
-                val isInSplit by remember {
-                    SplitController.getInstance(activity)
-                        .splitInfoList(activity)
-                        .map { splits -> splits.any { it.contains(activity) } }
-                }.collectAsState(
-                    initial = ActivityEmbeddingController.getInstance(activity).isActivityEmbedded(activity)
-                )
 
                 EditViewScreen(
                     isExistingNote = isExistingNote,
                     isTrashedView = isTrashed,
-                    noteID = noteId,
                     noteTitle = noteTitle,
                     noteContent = noteContent,
                     noteLastEdit = noteLastEdit,
@@ -107,7 +97,11 @@ class NoteEditViewActivity : ComponentActivity() {
                     onDeleteConfirmed = {viewModel.deleteNote { finish() } },
                     onRecoverClick = { viewModel.restoreNote { finish() } },
                     onShowMenuChange = { showMenu = it },
-                    showMenu = showMenu
+                    showDrawer = showMenu,
+                    isExpanded = isExpanded,
+                    onToggleExpand = if (OpenNoteState.isExpandSupported) {
+                        { OpenNoteState.toggleEditorExpanded(activity) }
+                    } else null
                 )
             }
         }

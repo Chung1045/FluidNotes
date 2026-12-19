@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,8 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -47,14 +44,13 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.chung.fluidnotes.activity.NoteEditViewActivity
 import com.chung.fluidnotes.ui.theme.AppTheme
 import com.chung.fluidnotes.utils.OpenNoteState
 import com.chung.fluidnotes.utils.Utils
-import com.chung.fluidnotes.utils.isLargeDevice
+import com.chung.fluidnotes.utils.isLargeWindow
 import kotlinx.coroutines.flow.map
 
 @Composable
@@ -81,7 +77,7 @@ fun NoteCard(
     val isActive by remember(noteId) {
         OpenNoteState.openNoteId.map { noteId != 0 && it == noteId }
     }.collectAsState(initial = noteId != 0 && OpenNoteState.openNoteId.collectAsState().value == noteId)
-    val showAsOpen = isActive && isLargeDevice()
+    val showAsOpen = isActive && isLargeWindow()
     val highlighted = isSelected || showAsOpen
 
     var cardCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -169,7 +165,7 @@ fun NoteCard(
                     // Timestamp
                     Text(
                         text = Utils.formatRelativeTime(noteLastEditTimestamp),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.outline,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.End

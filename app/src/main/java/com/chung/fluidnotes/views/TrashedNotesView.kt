@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chung.fluidnotes.data.NoteItem
 import com.chung.fluidnotes.ui.theme.AppTheme
-import com.chung.fluidnotes.utils.isLargeDevice
+import com.chung.fluidnotes.utils.isLargeWindow
 import com.chung.fluidnotes.utils.rememberLastNonEmpty
 import com.chung.fluidnotes.views.components.ActionBarMode
 import com.chung.fluidnotes.views.components.BottomActionBar
@@ -66,9 +66,9 @@ fun TrashedNotesView(
     val displayedNotes = rememberLastNonEmpty(notes.orEmpty())
     val hazeState = rememberHazeState()
     val context = LocalContext.current
-    val isLargeDevice = isLargeDevice()
+    val isLargeWindow = isLargeWindow()
     val columnCells = remember(context) {
-        if (isLargeDevice) StaggeredGridCells.Adaptive(200.dp)
+        if (isLargeWindow) StaggeredGridCells.Adaptive(200.dp)
         else StaggeredGridCells.Adaptive(160.dp)
     }
 
@@ -251,7 +251,7 @@ fun TrashedNotesView(
                     showScrim = false,
                     showBackButton = true,
                     onClose = onClose,
-                    showMenu = false,
+                    showDrawerButton = false,
                     onShowMenuChange = { }
                 )
             }

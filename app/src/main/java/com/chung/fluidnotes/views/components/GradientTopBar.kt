@@ -6,10 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,22 +21,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.CloseFullscreen
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -53,14 +48,11 @@ import com.chung.fluidnotes.R
 import com.chung.fluidnotes.ui.theme.AppTheme
 import com.chung.fluidnotes.utils.Utils
 import com.chung.fluidnotes.utils.getUIScale
-import com.chung.fluidnotes.utils.isLargeDevice
+import com.chung.fluidnotes.utils.isLargeWindow
 import com.chung.fluidnotes.views.components.dropmenu.DropdownAnchor
 import com.chung.fluidnotes.views.components.dropmenu.LocalDropdownAnchor
 import com.chung.fluidnotes.views.components.dropmenu.NoteEditDropMenu
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -96,13 +88,12 @@ fun TopScrim(modifier: Modifier = Modifier) {
 }
 
 /** Standalone bottom scrim (same look as the one on the Home screen). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BottomScrim(modifier: Modifier = Modifier) {
     val navBarInset = WindowInsets.navigationBarsIgnoringVisibility
         .asPaddingValues()
         .calculateBottomPadding()
-    val baseHeight = if (isLargeDevice()) 20.dp else 80.dp
+    val baseHeight = if (isLargeWindow()) 20.dp else 80.dp
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -122,20 +113,21 @@ fun BoxScope.GradientTopBar(
     isUiChromeVisible: Boolean = true,
     isInSplit: Boolean = false,
     useCloseIcon: Boolean = isInSplit,
-    showMenu: Boolean = false,
     showBackButton: Boolean = true,
+    showExpandIcon: Boolean = false,
+    isExpanded: Boolean = false,
     showDrawerButton: Boolean = false,
     showScrim: Boolean = true,
     modifier: Modifier = Modifier,
     onDrawerClick: () -> Unit = {},
     onShowMenuChange: (Boolean) -> Unit = {},
     onClose: () -> Unit = {},
+    onExpandClick: () -> Unit = {},
     menuContent: @Composable () -> Unit = {},
 ) {
     val buttonSize = (48 * getUIScale()).dp
     val horizontalPadding = (16 * getUIScale()).dp
     val topPadding = (8 * getUIScale()).dp
-    val blurTexture = AppTheme.frostedTexture
 
     val context = LocalContext.current
     val isLowEnd = remember(context) { Utils.isLowEndDevice(context) }
@@ -155,7 +147,9 @@ fun BoxScope.GradientTopBar(
                 .height(gradientTopBarHeight())
         ) {
             if (showScrim) {
-                Box(Modifier.matchParentSize().background(topScrimBrush()))
+                Box(Modifier
+                    .matchParentSize()
+                    .background(topScrimBrush()))
             }
 
             Row(
@@ -174,35 +168,12 @@ fun BoxScope.GradientTopBar(
                         hazeState = if (isLowEnd) null else hazeState
                     )
                 } else if (showBackButton) {
-                    IconButton(
+                    FrostedIconButton(
                         onClick = { onClose() },
-                        modifier = Modifier
-                            .size(buttonSize)
-                            .clip(CircleShape)
-                            .then(
-                                if (!isLowEnd) {
-                                    Modifier.hazeBlur(
-                                        input = HazeInput.Sources(hazeState),
-                                        style = blurTexture.then { blurRadius(10.dp) },
-                                        performanceMode = HazePerformanceMode.Performance
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .background(if (isLowEnd) AppTheme.controlsBackground.copy(alpha = 0.92f) else AppTheme.controlsBackground)
-                            .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = CircleShape
-                            )
-                    ) {
-                        Icon(
-                            imageVector = if (useCloseIcon) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (useCloseIcon) "Close Viewer" else "Navigate Back",
-                            tint = AppTheme.controlsForeground
-                        )
-                    }
+                        icon = if (useCloseIcon) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = if (useCloseIcon) "Close Viewer" else "Navigate Back",
+                        hazeState = if (isLowEnd) null else hazeState
+                    )
                 } else {
                     Box(modifier = Modifier.size(buttonSize))
                 }
@@ -210,38 +181,24 @@ fun BoxScope.GradientTopBar(
                 Spacer(modifier = Modifier.weight(1f))
                 Spacer(modifier = Modifier.width(10.dp))
 
+                if (showExpandIcon) {
+                    Spacer(modifier = Modifier.width(10.dp))
+                    FrostedIconButton(
+                        onClick = onExpandClick,
+                        icon = if (isExpanded) Icons.Outlined.CloseFullscreen else Icons.Outlined.OpenInFull,
+                        contentDescription = if (isExpanded) "Collapse editor" else "Expand editor",
+                        hazeState = if (isLowEnd) null else hazeState
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
+
                 if (topBarMode == GradientTopBarMode.Default || topBarMode == GradientTopBarMode.ViewerMode) {
-                    IconButton(
+                    FrostedIconButton(
                         onClick = { onShowMenuChange(true) },
-                        enabled = !showMenu,
-                        modifier = Modifier
-                            .alpha(if (showMenu) 0f else 1f)
-                            .size(buttonSize)
-                            .clip(CircleShape)
-                            .then(
-                                if (!isLowEnd) {
-                                    Modifier.hazeBlur(
-                                        input = HazeInput.Sources(hazeState),
-                                        style = blurTexture.then { blurRadius(10.dp) },
-                                        performanceMode = HazePerformanceMode.Performance
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .background(if (isLowEnd) AppTheme.controlsBackground.copy(alpha = 0.92f) else AppTheme.controlsBackground)
-                            .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = CircleShape
-                            )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.MoreVert,
-                            contentDescription = "More Options",
-                            tint = AppTheme.controlsForeground
-                        )
-                    }
+                        icon = Icons.Filled.MoreVert,
+                        contentDescription = "More Options",
+                        hazeState = if (isLowEnd) null else hazeState
+                    )
                 } else {
                     Box(modifier = Modifier.size(buttonSize))
                 }
@@ -252,7 +209,7 @@ fun BoxScope.GradientTopBar(
     // Overlay menu: lives in the parent Box (outside the top bar's AnimatedVisibility)
     // so its fillMaxSize covers the whole screen and tap-outside-to-dismiss works everywhere.
     // The anchor mirrors the top bar Row layout, so the menu's top-right corner lands exactly
-    // on the top-right corner of the ⋮ button: status bar inset + topPadding from the top,
+    // in the top-right corner of the ⋮ button: status bar inset + topPadding from the top,
     // horizontalPadding from the end.
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     CompositionLocalProvider(
@@ -289,7 +246,7 @@ fun PreviewTopBarPhone() {
                 topBarMode = GradientTopBarMode.Default,
                 hazeState = hazeState,
                 isUiChromeVisible = true,
-                showMenu = false,
+                showDrawerButton = false,
                 onShowMenuChange = {},
                 onClose = {}
             )
@@ -324,7 +281,7 @@ fun PreviewTopBarTabletWithActionBar() {
                 topBarMode = GradientTopBarMode.ViewerMode,
                 hazeState = hazeState,
                 isUiChromeVisible = true,
-                showMenu = false,
+                showDrawerButton = false,
                 onShowMenuChange = {},
                 onClose = {}
             )
@@ -356,7 +313,7 @@ fun PreviewTopBarWithActionBarMenu() {
                 topBarMode = GradientTopBarMode.ViewerMode,
                 hazeState = hazeState,
                 isUiChromeVisible = true,
-                showMenu = true,
+                showDrawerButton = true,
                 onShowMenuChange = {},
                 onClose = {},
                 menuContent = {

@@ -1,6 +1,7 @@
 package com.chung.fluidnotes.views
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.activity.compose.BackHandler
@@ -73,7 +74,7 @@ import com.chung.fluidnotes.data.NoteItem
 import com.chung.fluidnotes.ui.theme.AppTheme
 import com.chung.fluidnotes.utils.OpenNoteState
 import com.chung.fluidnotes.utils.ShareIntentHandler
-import com.chung.fluidnotes.utils.isLargeDevice
+import com.chung.fluidnotes.utils.isLargeWindow
 import com.chung.fluidnotes.utils.rememberLastNonEmpty
 import com.chung.fluidnotes.views.components.AppNavDrawer
 import com.chung.fluidnotes.views.components.BottomActionBar
@@ -94,7 +95,6 @@ import kotlinx.coroutines.launch
 
 private enum class NotesContentState { Loading, Empty, Content }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreenView(
     modifier: Modifier = Modifier,
@@ -124,7 +124,7 @@ fun HomeScreenView(
     val context = LocalContext.current
     val activity = context as Activity
     val scope = rememberCoroutineScope()
-    val isLargeDevice = isLargeDevice()
+    val isLargeDevice = isLargeWindow()
     val columnCells = remember(context) {
         if (isLargeDevice) {
             StaggeredGridCells.Adaptive(200.dp)
@@ -190,7 +190,7 @@ fun HomeScreenView(
     val navBarInset = navBars.asPaddingValues().calculateBottomPadding()
     val imeInsets = WindowInsets.ime
     val fabDensity = LocalDensity.current
-    val baseScrimHeight = if (isLargeDevice()) 20.dp else 80.dp
+    val baseScrimHeight = if (isLargeWindow()) 20.dp else 80.dp
 
     AppNavDrawer(
         hazeState = drawerHazeState,
@@ -229,12 +229,7 @@ fun HomeScreenView(
                                 },
                             hazeState = hazeState,
                             onClick = {
-                                val intent =
-                                    Intent(context, NoteEditViewActivity::class.java).apply {
-                                        putExtra("is_existing_note", false)
-                                        putExtra("note_id", 0)
-                                    }
-                                context.startActivity(intent)
+                                createNewNote(context)
                             }
                         )
                     }
@@ -254,9 +249,10 @@ fun HomeScreenView(
                                 Log.d("FluidNotes", "Ctrl/Cmd+A pressed, notes=${displayedNotes.size}")
                                 keyToggleSelectAll()
                                 true
-                            } else {
-                                false
-                            }
+                            } else if ((event.isCtrlPressed || event.isMetaPressed) && event.key == Key.N){
+                                createNewNote(context)
+                                true
+                            } else false
                         },
                     contentAlignment = Alignment.TopCenter
                 ) {
@@ -514,6 +510,15 @@ fun HomeScreenViewPreview() {
     )
 
     HomeScreenView(notes = sampleNotes)
+}
+
+fun createNewNote(context: Context) {
+    val intent =
+        Intent(context, NoteEditViewActivity::class.java).apply {
+            putExtra("is_existing_note", false)
+            putExtra("note_id", 0)
+        }
+    context.startActivity(intent)
 }
 
 @Preview(showBackground = true)

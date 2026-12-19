@@ -51,7 +51,7 @@ import com.chung.fluidnotes.ui.theme.AppTheme
 import com.chung.fluidnotes.utils.AppConfig
 import com.chung.fluidnotes.utils.UpdateChecker
 import com.chung.fluidnotes.utils.UpdateResult
-import com.chung.fluidnotes.utils.isLargeDevice
+import com.chung.fluidnotes.utils.isLargeWindow
 import com.chung.fluidnotes.views.components.BottomScrim
 import com.chung.fluidnotes.views.components.GradientTopBar
 import com.chung.fluidnotes.views.components.GradientTopBarMode
@@ -70,10 +70,10 @@ fun SettingsView(
     val hazeState = rememberHazeState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val largeDevice = isLargeDevice()
+    val largeWindow = isLargeWindow()
 
-    val columnCells = remember(context, largeDevice) {
-        if (largeDevice) GridCells.Adaptive(200.dp)
+    val columnCells = remember(context, largeWindow) {
+        if (largeWindow) GridCells.Adaptive(200.dp)
         else GridCells.Adaptive(160.dp)
     }
 

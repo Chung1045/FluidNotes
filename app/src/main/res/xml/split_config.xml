@@ -3,8 +3,8 @@
 
     <!-- Home or Trash on the left, note editor on the right -->
     <SplitPairRule
-        window:splitRatio="0.65"
-        window:splitMinWidthDp="600"
+        window:splitRatio="0.60"
+        window:splitMinWidthDp="850"
         window:finishPrimaryWithSecondary="never"
         window:finishSecondaryWithPrimary="always"
         window:clearTop="true">

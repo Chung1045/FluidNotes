@@ -10,7 +10,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -92,7 +91,7 @@ import androidx.window.layout.WindowMetricsCalculator
 import com.chung.fluidnotes.ui.theme.AppTheme
 import com.chung.fluidnotes.utils.ShareIntentHandler
 import com.chung.fluidnotes.utils.Utils
-import com.chung.fluidnotes.utils.isLargeDevice
+import com.chung.fluidnotes.utils.isLargeWindow
 import com.chung.fluidnotes.views.components.GradientTopBar
 import com.chung.fluidnotes.views.components.dropmenu.NoteEditDropMenu
 import com.chung.fluidnotes.views.components.gradientTopBarHeight
@@ -147,12 +146,10 @@ private fun rememberIsInSplit(): Boolean {
     return inSplit && predicted
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditViewScreen(
     isExistingNote: Boolean = true,
     isTrashedView: Boolean = false,
-    noteID: Int,
     noteTitle: String,
     noteContent: TextFieldValue,
     noteLastEdit: Long = System.currentTimeMillis(),
@@ -163,7 +160,9 @@ fun EditViewScreen(
     onRecoverClick: () -> Unit = {},
     onBackPressed: () -> Unit,
     onShowMenuChange: (Boolean) -> Unit,
-    showMenu: Boolean,
+    showDrawer: Boolean,
+    isExpanded: Boolean = false,
+    onToggleExpand: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
 
@@ -182,7 +181,7 @@ fun EditViewScreen(
     val navBarInset = WindowInsets.navigationBarsIgnoringVisibility
         .asPaddingValues()
         .calculateBottomPadding()
-    val baseScrimHeight = if (isLargeDevice()) 20.dp else 80.dp
+    val baseScrimHeight = if (isLargeWindow()) 20.dp else 80.dp
 
     val titleFocusRequester = remember { FocusRequester() }
     val contentFocusRequester = remember { FocusRequester() }
@@ -201,6 +200,8 @@ fun EditViewScreen(
     val linkTransformation = remember(linkColor) { LinkHighlightTransformation(linkColor) }
 
     val isInSplit = rememberIsInSplit()
+    // When expanded it should look like a normal full-screen page, not a pane
+    val showSplitChrome = isInSplit && !isExpanded
 
     LaunchedEffect(isContentFocused, imeVisible, noteContent.selection, contentTextLayout) {
         if (!isContentFocused || !imeVisible) return@LaunchedEffect
@@ -234,7 +235,7 @@ fun EditViewScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (isInSplit) MaterialTheme.colorScheme.surfaceContainerLow
+            .background(if (showSplitChrome) MaterialTheme.colorScheme.surfaceContainerLow
             else MaterialTheme.colorScheme.surface)
             .imePadding()
     ) {
@@ -243,7 +244,7 @@ fun EditViewScreen(
                 .fillMaxSize()
                 .onGloballyPositioned { columnHeightPx = it.size.height }
                 .hazeSource(hazeState)
-                .background(if (isInSplit) MaterialTheme.colorScheme.surfaceContainerLow
+                .background(if (showSplitChrome) MaterialTheme.colorScheme.surfaceContainerLow
                 else MaterialTheme.colorScheme.surface)
                 .verticalScroll(scrollState)
                 .padding(top = gradientTopBarHeight())
@@ -266,8 +267,8 @@ fun EditViewScreen(
                     val sanitized = newValue.replace("\r\n", "").replace("\n", "").replace("\r", "")
                     onTitleChange(sanitized)
                 },
-                singleLine = true,
-                maxLines = 1,
+                singleLine = false,
+                maxLines = Int.MAX_VALUE,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(
                     onNext = { contentFocusRequester.requestFocus() }
@@ -299,7 +300,7 @@ fun EditViewScreen(
                         value = noteTitle,
                         innerTextField = innerTextField,
                         enabled = true,
-                        singleLine = true,
+                        singleLine = false,
                         visualTransformation = VisualTransformation.None,
                         interactionSource = titleInteractionSource,
                         contentPadding = PaddingValues(vertical = 8.dp),
@@ -319,7 +320,7 @@ fun EditViewScreen(
 
             Text(
                 text = Utils.formatAbsoluteDateTime(noteLastEdit),
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth()
@@ -384,11 +385,14 @@ fun EditViewScreen(
                 keyboardController?.hide()
                 onBackPressed()
             },
-            isInSplit = isInSplit,
+            isInSplit = showSplitChrome,
+            showExpandIcon = isInSplit && onToggleExpand != null,
+            isExpanded = isExpanded,
+            onExpandClick = { onToggleExpand?.invoke() },
             menuContent = {
                 NoteEditDropMenu(
                     hazeState = hazeState,
-                    expanded = showMenu,
+                    expanded = showDrawer,
                     onDismissRequest = { onShowMenuChange(false) },
                     isTrashedView = isTrashedView,
                     onDeleteClick = { showDeleteDialog = true },
@@ -403,7 +407,7 @@ fun EditViewScreen(
                     },
                     onTrashClick = { showTrashDialog = true },
                 ) },
-            showMenu = showMenu,
+            showDrawerButton = showDrawer,
             onShowMenuChange = onShowMenuChange
         )
 
@@ -524,16 +528,13 @@ class LinkHighlightTransformation(
 fun EditViewScreenPreview() {
     AppTheme {
         EditViewScreen(
-            isExistingNote = true,
-            noteID = 1234,
             noteTitle = "Sample Title",
             noteContent = TextFieldValue("Sample content..."),
-            noteLastEdit = System.currentTimeMillis(),
             onTitleChange = {},
             onContentChange = {},
             onBackPressed = {},
             onShowMenuChange = {},
-            showMenu = false
+            showDrawer = false
         )
     }
 }
@@ -543,16 +544,13 @@ fun EditViewScreenPreview() {
 fun EditViewScreenPreviewII() {
     AppTheme {
         EditViewScreen(
-            isExistingNote = true,
-            noteID = 1234,
             noteTitle = "Sample Title",
             noteContent = TextFieldValue("Sample content..."),
-            noteLastEdit = System.currentTimeMillis(),
             onTitleChange = {},
             onContentChange = {},
             onBackPressed = {},
             onShowMenuChange = {},
-            showMenu = true
+            showDrawer = true
         )
     }
 }
