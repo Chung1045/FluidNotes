@@ -122,7 +122,7 @@ fun ActionBar(
                         }
 
                         IconButton(
-                            onClick = {},
+                            onClick = onShareClick,
                             modifier = Modifier.size(buttonSize),
                             enabled = isSelecting && selectedCount == 1
                         ) {

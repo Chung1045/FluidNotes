@@ -1,9 +1,11 @@
 package com.chung.fluidnotes.views
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -25,6 +27,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
@@ -74,6 +78,9 @@ import com.chung.fluidnotes.data.NoteItem
 import com.chung.fluidnotes.ui.theme.AppTheme
 import com.chung.fluidnotes.utils.OpenNoteState
 import com.chung.fluidnotes.utils.ShareIntentHandler
+import com.chung.fluidnotes.utils.handleDelete
+import com.chung.fluidnotes.utils.handleESCKey
+import com.chung.fluidnotes.utils.handleNewNoteShortcut
 import com.chung.fluidnotes.utils.isLargeWindow
 import com.chung.fluidnotes.utils.rememberLastNonEmpty
 import com.chung.fluidnotes.views.components.AppNavDrawer
@@ -134,6 +141,8 @@ fun HomeScreenView(
     }
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val density = LocalDensity.current
+    val drawerWidthPx = with(density) { 300.dp.toPx() }
     val drawerActive by remember {
         derivedStateOf {
             drawerState.currentValue == DrawerValue.Open || drawerState.isAnimationRunning
@@ -141,6 +150,32 @@ fun HomeScreenView(
     }
     BackHandler(enabled = drawerState.isOpen) {
         scope.launch { drawerState.close() }
+    }
+
+    // Real-time progress (0.0f when closed -> 1.0f when open)
+    val drawerProgress by remember {
+        derivedStateOf {
+            val offset = drawerState.currentOffset   // public; NaN until anchors are set
+            if (!offset.isNaN() && drawerWidthPx > 0f) {
+                // offset goes from -drawerWidth (closed) to 0 (open)
+                (1f + offset / drawerWidthPx).coerceIn(0f, 1f)
+            } else {
+                if (drawerState.isOpen) 1f else 0f
+            }
+        }
+    }
+
+    // Stream real-time progress to OpenNoteState on every frame/gesture update
+    LaunchedEffect(drawerProgress) {
+        OpenNoteState.drawerProgress.value = drawerProgress
+        OpenNoteState.drawerActive.value = drawerProgress > 0f
+    }
+
+    // Close drawer on tap from right pane
+    LaunchedEffect(Unit) {
+        OpenNoteState.drawerCloseRequests.collect {
+            scope.launch { drawerState.close() }
+        }
     }
 
     var trashTargetIds by remember { mutableStateOf<List<Int>>(emptyList()) }
@@ -245,14 +280,22 @@ fun HomeScreenView(
                             if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount > 0) {
                                 return@onPreviewKeyEvent false
                             }
-                            if ((event.isCtrlPressed || event.isMetaPressed) && event.key == Key.A) {
-                                Log.d("FluidNotes", "Ctrl/Cmd+A pressed, notes=${displayedNotes.size}")
-                                keyToggleSelectAll()
-                                true
-                            } else if ((event.isCtrlPressed || event.isMetaPressed) && event.key == Key.N){
-                                createNewNote(context)
-                                true
-                            } else false
+                            when {
+                                (event.isCtrlPressed || event.isMetaPressed) && event.key == Key.A -> {
+                                    Log.d("FluidNotes", "Ctrl/Cmd+A pressed, notes=${displayedNotes.size}")
+                                    keyToggleSelectAll()
+                                    true
+                                }
+                                (event.isCtrlPressed || event.isMetaPressed) && event.key == Key.N -> {
+                                    createNewNote(context)
+                                    true
+                                }
+                                selection.isSelecting && !drawerActive &&
+                                        handleDelete(event.nativeKeyEvent) {
+                                            trashTargetIds = selection.selectedIds.toList()
+                                        } -> true
+                                else -> false
+                            }
                         },
                     contentAlignment = Alignment.TopCenter
                 ) {

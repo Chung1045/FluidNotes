@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -85,10 +87,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import androidx.window.embedding.SplitController
 import androidx.window.layout.WindowMetricsCalculator
 import com.chung.fluidnotes.ui.theme.AppTheme
+import com.chung.fluidnotes.utils.OpenNoteState
 import com.chung.fluidnotes.utils.ShareIntentHandler
 import com.chung.fluidnotes.utils.Utils
 import com.chung.fluidnotes.utils.isLargeWindow
@@ -183,6 +187,7 @@ fun EditViewScreen(
         .calculateBottomPadding()
     val baseScrimHeight = if (isLargeWindow()) 20.dp else 80.dp
 
+    val drawerProgress by OpenNoteState.drawerProgress.collectAsState()
     val titleFocusRequester = remember { FocusRequester() }
     val contentFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -406,15 +411,15 @@ fun EditViewScreen(
                         )
                     },
                     onTrashClick = { showTrashDialog = true },
-                ) },
-            showDrawerButton = showDrawer,
+                )
+            },
             onShowMenuChange = onShowMenuChange
         )
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(baseScrimHeight + navBarInset)
+                .height(if (!WindowInsets.isImeVisible) baseScrimHeight + navBarInset else 10.dp + navBarInset)
                 .align(Alignment.BottomCenter)
                 .background(
                     brush = Brush.verticalGradient(
@@ -445,6 +450,21 @@ fun EditViewScreen(
                 }
             )
         }
+
+        if (showSplitChrome && drawerProgress > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(10f)
+                    .background(Color.Black.copy(alpha = 0.32f * drawerProgress)) // Smooth continuous dimming
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        OpenNoteState.drawerCloseRequests.tryEmit(Unit)
+                    }
+            )
+        }
     }
 }
 
@@ -458,9 +478,22 @@ fun LinkEntriesSection(
     val context = LocalContext.current
 
     Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp)) // optional: matches the inner card feel
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+
+        Text(
+            text = "Links",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth()
+        )
+
         links.forEach { url ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -468,7 +501,7 @@ fun LinkEntriesSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .clickable {
                         val fullUrl = if (!url.startsWith("http")) "https://$url" else url
                         val intent = Intent(Intent.ACTION_VIEW, fullUrl.toUri())

@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -34,11 +36,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -132,6 +136,12 @@ fun BoxScope.GradientTopBar(
     val context = LocalContext.current
     val isLowEnd = remember(context) { Utils.isLowEndDevice(context) }
 
+    val navBars = WindowInsets.navigationBarsIgnoringVisibility
+    val navBarInset = navBars.asPaddingValues().calculateBottomPadding()
+    val statusBarInset = WindowInsets.statusBarsIgnoringVisibility
+        .asPaddingValues()
+        .calculateTopPadding()
+
     AnimatedVisibility(
         visible = isUiChromeVisible,
         enter = fadeIn(animationSpec = tween(200)),
@@ -147,17 +157,21 @@ fun BoxScope.GradientTopBar(
                 .height(gradientTopBarHeight())
         ) {
             if (showScrim) {
-                Box(Modifier
-                    .matchParentSize()
-                    .background(topScrimBrush()))
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(topScrimBrush())
+                        .clearAndSetSemantics {}
+                        .focusProperties { canFocus = false }
+                )
             }
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = horizontalPadding)
-                    .statusBarsPadding()
-                    .padding(top = topPadding),
+                    .padding(top = topPadding + statusBarInset)
+                    .focusGroup(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (showDrawerButton) {
@@ -175,21 +189,42 @@ fun BoxScope.GradientTopBar(
                         hazeState = if (isLowEnd) null else hazeState
                     )
                 } else {
-                    Box(modifier = Modifier.size(buttonSize))
+                    Box(
+                        modifier = Modifier
+                            .size(buttonSize)
+                            .clearAndSetSemantics {}
+                            .focusProperties { canFocus = false }
+                    )
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clearAndSetSemantics {}
+                )
+                Spacer(
+                    modifier = Modifier
+                        .width(10.dp)
+                        .clearAndSetSemantics {}
+                )
 
                 if (showExpandIcon) {
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(
+                        modifier = Modifier
+                            .width(10.dp)
+                            .clearAndSetSemantics {}
+                    )
                     FrostedIconButton(
                         onClick = onExpandClick,
                         icon = if (isExpanded) Icons.Outlined.CloseFullscreen else Icons.Outlined.OpenInFull,
                         contentDescription = if (isExpanded) "Collapse editor" else "Expand editor",
                         hazeState = if (isLowEnd) null else hazeState
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(
+                        modifier = Modifier
+                            .width(10.dp)
+                            .clearAndSetSemantics {}
+                    )
                 }
 
                 if (topBarMode == GradientTopBarMode.Default || topBarMode == GradientTopBarMode.ViewerMode) {
@@ -200,7 +235,12 @@ fun BoxScope.GradientTopBar(
                         hazeState = if (isLowEnd) null else hazeState
                     )
                 } else {
-                    Box(modifier = Modifier.size(buttonSize))
+                    Box(
+                        modifier = Modifier
+                            .size(buttonSize)
+                            .clearAndSetSemantics {}
+                            .focusProperties { canFocus = false }
+                    )
                 }
             }
         }

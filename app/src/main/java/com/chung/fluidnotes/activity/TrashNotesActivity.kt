@@ -1,6 +1,8 @@
 package com.chung.fluidnotes.activity
 
+import android.annotation.SuppressLint
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -15,9 +17,14 @@ import com.chung.fluidnotes.FluidNotesApp
 import com.chung.fluidnotes.data.NoteViewModel
 import com.chung.fluidnotes.ui.theme.AppTheme
 import com.chung.fluidnotes.utils.OpenNoteState
+import com.chung.fluidnotes.utils.handleESCKey
 import com.chung.fluidnotes.views.TrashedNotesView
 
 class TrashedNotesActivity : ComponentActivity() {
+
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        handleESCKey(event) { finish() } || super.dispatchKeyEvent(event)
 
     /** Single exit path: close the right-panel editor (if any), then finish Trash. */
     private fun closeTrash() {

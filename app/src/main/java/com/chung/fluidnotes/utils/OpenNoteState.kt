@@ -29,6 +29,10 @@ object OpenNoteState {
     val isExpandSupported: Boolean
         get() = WindowSdkExtensions.getInstance().extensionVersion >= 3
 
+    val drawerActive = MutableStateFlow(false)
+    val drawerProgress = MutableStateFlow(0f)
+    val drawerCloseRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /** Call once from Application.onCreate so the calculator is active before any split exists. */
     @SuppressLint("RequiresWindowSdkExtension", "RequiresWindowSdk")
     fun installSplitCalculator(context: Context) {
