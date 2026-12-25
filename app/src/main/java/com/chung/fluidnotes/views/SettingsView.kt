@@ -5,8 +5,12 @@ package com.chung.fluidnotes.views
     At: Build > Assemble Project
 */
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -51,7 +56,7 @@ import com.chung.fluidnotes.ui.theme.AppTheme
 import com.chung.fluidnotes.utils.AppConfig
 import com.chung.fluidnotes.utils.UpdateChecker
 import com.chung.fluidnotes.utils.UpdateResult
-import com.chung.fluidnotes.utils.isLargeDevice
+import com.chung.fluidnotes.utils.isLargeWindow
 import com.chung.fluidnotes.views.components.BottomScrim
 import com.chung.fluidnotes.views.components.GradientTopBar
 import com.chung.fluidnotes.views.components.GradientTopBarMode
@@ -70,10 +75,10 @@ fun SettingsView(
     val hazeState = rememberHazeState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val largeDevice = isLargeDevice()
+    val largeWindow = isLargeWindow()
 
-    val columnCells = remember(context, largeDevice) {
-        if (largeDevice) GridCells.Adaptive(200.dp)
+    val columnCells = remember(context, largeWindow) {
+        if (largeWindow) GridCells.Adaptive(200.dp)
         else GridCells.Adaptive(160.dp)
     }
 
@@ -318,18 +323,32 @@ private fun SettingsRow(
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit
 ) {
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(position.shape)
             .background(AppTheme.controlsBackground)
+            .border(
+                width = if (isFocused) 3.dp else 0.dp,
+                color = if (isFocused) AppTheme.controlsTint.copy(alpha = 0.4f) else Color.Transparent,
+                shape = position.shape
+            )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(SettingsRowHeight)
                 .then(
-                    if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick)
+                    if (onClick != null) Modifier.clickable(
+                        interactionSource = interactionSource, // drives the focus ring
+                        indication = LocalIndication.current,
+                        enabled = enabled,
+                        onClick = onClick
+                    )
                     else Modifier
                 )
                 .padding(horizontal = 16.dp),

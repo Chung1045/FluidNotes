@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,10 +57,11 @@ fun ActionBar(
     visible: Boolean,
     mode: ActionBarMode = ActionBarMode.Home,
     modifier: Modifier = Modifier,
-    onPinClick: () -> Unit = {},
-    onTrashClick: () -> Unit = {},
     onDeleteClick: () -> Unit = {},
-    onRestoreClick: () -> Unit = {}
+    onPinClick: () -> Unit = {},
+    onRestoreClick: () -> Unit = {},
+    onShareClick: () -> Unit = {},
+    onTrashClick: () -> Unit = {}
 ) {
     val isSelecting = selectedCount > 0
     val context = LocalContext.current
@@ -118,6 +120,21 @@ fun ActionBar(
                                     AppTheme.controlsForeground.copy(alpha = 0.3f)
                             )
                         }
+
+                        IconButton(
+                            onClick = onShareClick,
+                            modifier = Modifier.size(buttonSize),
+                            enabled = isSelecting && selectedCount == 1
+                        ) {
+                            Icon(Icons.Outlined.Share,
+                                contentDescription = "Share",
+                                tint = if (isSelecting && selectedCount == 1)
+                                    AppTheme.controlsForeground
+                                else
+                                    AppTheme.controlsForeground.copy(alpha = 0.3f)
+                            )
+                        }
+
                         IconButton(
                             onClick = onTrashClick,
                             modifier = Modifier.size(buttonSize),
@@ -162,10 +179,11 @@ fun BoxScope.BottomActionBar(
     visible: Boolean,
     mode: ActionBarMode = ActionBarMode.Home,
     modifier: Modifier = Modifier,
-    onTrashClick: () -> Unit = {},
-    onPinClick: () -> Unit = {},
     onDeleteClick: () -> Unit = {},
-    onRestoreClick: () -> Unit = {}
+    onPinClick: () -> Unit = {},
+    onRestoreClick: () -> Unit = {},
+    onShareClick: () -> Unit = {},
+    onTrashClick: () -> Unit = {},
 ) {
     val bottomPadding = (16 * getUIScale()).dp
     val gradientHeight = (80 * getUIScale()).dp
@@ -192,10 +210,11 @@ fun BoxScope.BottomActionBar(
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(bottom = bottomPadding),
-                onTrashClick = onTrashClick,
-                onPinClick = onPinClick,
                 onDeleteClick = onDeleteClick,
+                onPinClick = onPinClick,
                 onRestoreClick = onRestoreClick,
+                onShareClick = onShareClick,
+                onTrashClick = onTrashClick,
             )
         }
     }

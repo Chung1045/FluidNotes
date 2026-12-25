@@ -4,14 +4,12 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,14 +19,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Link
@@ -39,13 +41,13 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +58,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -69,6 +76,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
@@ -79,12 +87,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import androidx.window.embedding.SplitController
 import androidx.window.layout.WindowMetricsCalculator
 import com.chung.fluidnotes.ui.theme.AppTheme
+import com.chung.fluidnotes.utils.OpenNoteState
+import com.chung.fluidnotes.utils.ShareIntentHandler
 import com.chung.fluidnotes.utils.Utils
-import com.chung.fluidnotes.utils.isLargeDevice
+import com.chung.fluidnotes.utils.isLargeWindow
 import com.chung.fluidnotes.views.components.GradientTopBar
 import com.chung.fluidnotes.views.components.dropmenu.NoteEditDropMenu
 import com.chung.fluidnotes.views.components.gradientTopBarHeight
@@ -139,7 +150,6 @@ private fun rememberIsInSplit(): Boolean {
     return inSplit && predicted
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditViewScreen(
     isExistingNote: Boolean = true,
@@ -154,8 +164,11 @@ fun EditViewScreen(
     onRecoverClick: () -> Unit = {},
     onBackPressed: () -> Unit,
     onShowMenuChange: (Boolean) -> Unit,
-    showMenu: Boolean,
+    showDrawer: Boolean,
+    isExpanded: Boolean = false,
+    onToggleExpand: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
 
     val scrollState = rememberScrollState()
     val hazeState = rememberHazeState()
@@ -172,9 +185,11 @@ fun EditViewScreen(
     val navBarInset = WindowInsets.navigationBarsIgnoringVisibility
         .asPaddingValues()
         .calculateBottomPadding()
-    val baseScrimHeight = if (isLargeDevice()) 20.dp else 80.dp
+    val baseScrimHeight = if (isLargeWindow()) 20.dp else 80.dp
 
+    val drawerProgress by OpenNoteState.drawerProgress.collectAsState()
     val titleFocusRequester = remember { FocusRequester() }
+    val contentFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     var showTrashDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -190,6 +205,8 @@ fun EditViewScreen(
     val linkTransformation = remember(linkColor) { LinkHighlightTransformation(linkColor) }
 
     val isInSplit = rememberIsInSplit()
+    // When expanded it should look like a normal full-screen page, not a pane
+    val showSplitChrome = isInSplit && !isExpanded
 
     LaunchedEffect(isContentFocused, imeVisible, noteContent.selection, contentTextLayout) {
         if (!isContentFocused || !imeVisible) return@LaunchedEffect
@@ -223,7 +240,7 @@ fun EditViewScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (isInSplit) MaterialTheme.colorScheme.surfaceContainerLow
+            .background(if (showSplitChrome) MaterialTheme.colorScheme.surfaceContainerLow
             else MaterialTheme.colorScheme.surface)
             .imePadding()
     ) {
@@ -232,7 +249,7 @@ fun EditViewScreen(
                 .fillMaxSize()
                 .onGloballyPositioned { columnHeightPx = it.size.height }
                 .hazeSource(hazeState)
-                .background(if (isInSplit) MaterialTheme.colorScheme.surfaceContainerLow
+                .background(if (showSplitChrome) MaterialTheme.colorScheme.surfaceContainerLow
                 else MaterialTheme.colorScheme.surface)
                 .verticalScroll(scrollState)
                 .padding(top = gradientTopBarHeight())
@@ -251,10 +268,30 @@ fun EditViewScreen(
 
             BasicTextField(
                 value = noteTitle,
-                onValueChange = onTitleChange,
+                onValueChange = { newValue ->
+                    val sanitized = newValue.replace("\r\n", "").replace("\n", "").replace("\r", "")
+                    onTitleChange(sanitized)
+                },
+                singleLine = false,
+                maxLines = Int.MAX_VALUE,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(
+                    onNext = { contentFocusRequester.requestFocus() }
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(titleFocusRequester),
+                    .focusRequester(titleFocusRequester)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount > 0) {
+                            return@onPreviewKeyEvent false
+                        }
+                        if (event.key == Key.Enter || event.key == Key.NumPadEnter) {
+                            contentFocusRequester.requestFocus()
+                            true
+                        } else {
+                            false
+                        }
+                    },
                 interactionSource = titleInteractionSource,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 textStyle = TextStyle(
@@ -288,7 +325,7 @@ fun EditViewScreen(
 
             Text(
                 text = Utils.formatAbsoluteDateTime(noteLastEdit),
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth()
@@ -304,6 +341,7 @@ fun EditViewScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
+                    .focusRequester(contentFocusRequester)
                     .bringIntoViewRequester(contentBringIntoViewRequester)
                     .onFocusChanged { isContentFocused = it.isFocused },
                 textStyle = TextStyle(
@@ -352,25 +390,36 @@ fun EditViewScreen(
                 keyboardController?.hide()
                 onBackPressed()
             },
-            isInSplit = isInSplit,
+            isInSplit = showSplitChrome,
+            showExpandIcon = isInSplit && onToggleExpand != null,
+            isExpanded = isExpanded,
+            onExpandClick = { onToggleExpand?.invoke() },
             menuContent = {
                 NoteEditDropMenu(
                     hazeState = hazeState,
-                    expanded = showMenu,
+                    expanded = showDrawer,
                     onDismissRequest = { onShowMenuChange(false) },
                     isTrashedView = isTrashedView,
-                    onTrashClick = { showTrashDialog = true },
+                    onDeleteClick = { showDeleteDialog = true },
                     onRecoverClick = onRecoverClick,
-                    onDeleteClick = { showDeleteDialog = true }
-                ) },
-            showMenu = showMenu,
+                    onShareClick = {
+                        onShowMenuChange(false)
+                        ShareIntentHandler.shareNote(
+                            context = context,
+                            title = noteTitle,
+                            content = noteContent.text
+                        )
+                    },
+                    onTrashClick = { showTrashDialog = true },
+                )
+            },
             onShowMenuChange = onShowMenuChange
         )
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(baseScrimHeight + navBarInset)
+                .height(if (!WindowInsets.isImeVisible) baseScrimHeight + navBarInset else 10.dp + navBarInset)
                 .align(Alignment.BottomCenter)
                 .background(
                     brush = Brush.verticalGradient(
@@ -401,6 +450,21 @@ fun EditViewScreen(
                 }
             )
         }
+
+        if (showSplitChrome && drawerProgress > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(10f)
+                    .background(Color.Black.copy(alpha = 0.32f * drawerProgress)) // Smooth continuous dimming
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        OpenNoteState.drawerCloseRequests.tryEmit(Unit)
+                    }
+            )
+        }
     }
 }
 
@@ -414,9 +478,22 @@ fun LinkEntriesSection(
     val context = LocalContext.current
 
     Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp)) // optional: matches the inner card feel
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+
+        Text(
+            text = "Links",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth()
+        )
+
         links.forEach { url ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -424,7 +501,7 @@ fun LinkEntriesSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .clickable {
                         val fullUrl = if (!url.startsWith("http")) "https://$url" else url
                         val intent = Intent(Intent.ACTION_VIEW, fullUrl.toUri())
@@ -484,15 +561,13 @@ class LinkHighlightTransformation(
 fun EditViewScreenPreview() {
     AppTheme {
         EditViewScreen(
-            isExistingNote = true,
             noteTitle = "Sample Title",
             noteContent = TextFieldValue("Sample content..."),
-            noteLastEdit = System.currentTimeMillis(),
             onTitleChange = {},
             onContentChange = {},
             onBackPressed = {},
             onShowMenuChange = {},
-            showMenu = false
+            showDrawer = false
         )
     }
 }
@@ -502,15 +577,13 @@ fun EditViewScreenPreview() {
 fun EditViewScreenPreviewII() {
     AppTheme {
         EditViewScreen(
-            isExistingNote = true,
             noteTitle = "Sample Title",
             noteContent = TextFieldValue("Sample content..."),
-            noteLastEdit = System.currentTimeMillis(),
             onTitleChange = {},
             onContentChange = {},
             onBackPressed = {},
             onShowMenuChange = {},
-            showMenu = true
+            showDrawer = true
         )
     }
 }

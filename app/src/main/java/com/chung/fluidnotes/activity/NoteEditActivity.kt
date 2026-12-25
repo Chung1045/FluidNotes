@@ -1,6 +1,8 @@
 package com.chung.fluidnotes.activity
 
+import android.annotation.SuppressLint
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,14 +18,14 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import androidx.window.embedding.ActivityEmbeddingController
-import androidx.window.embedding.SplitController
 import com.chung.fluidnotes.FluidNotesApp
 import com.chung.fluidnotes.data.NoteViewModel
 import com.chung.fluidnotes.ui.theme.AppTheme
 import com.chung.fluidnotes.utils.OpenNoteState
+import com.chung.fluidnotes.utils.handleESCKey
+import com.chung.fluidnotes.utils.handleNewNoteShortcut
 import com.chung.fluidnotes.views.EditViewScreen
-import kotlinx.coroutines.flow.map
+import com.chung.fluidnotes.views.createNewNote
 import kotlinx.coroutines.launch
 
 class NoteEditViewActivity : ComponentActivity() {
@@ -31,6 +33,29 @@ class NoteEditViewActivity : ComponentActivity() {
     private var noteId = 0
     private lateinit var viewModel: NoteViewModel
     private var skipSaveOnStop = false
+
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        handleNewNoteShortcut(event) { startNewNoteFromEditor() } ||
+                handleESCKey(event) { finish() } || super.dispatchKeyEvent(event)
+
+    private fun startNewNoteFromEditor() {
+        if (!::viewModel.isInitialized) return
+
+        // Trashed notes are read-only: nothing to save, just hand over
+        if (viewModel.isTrashed.value) {
+            createNewNote(this)
+            finish()
+            return
+        }
+
+        viewModel.saveNote {
+            WindowInsetsControllerCompat(window, window.decorView)
+                .hide(WindowInsetsCompat.Type.ime())
+            createNewNote(this)   // launch the new editor first so the pane never flashes empty
+            finish()              // then close this one, so Back from the new note returns to the list
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -73,18 +98,12 @@ class NoteEditViewActivity : ComponentActivity() {
                 val noteTitle by viewModel.title.collectAsState()
                 val noteContent by viewModel.content.collectAsState()
                 val noteLastEdit by viewModel.lastEdit.collectAsState()
+                val isExpanded by OpenNoteState.editorExpanded.collectAsState()
 
                 var showMenu by remember { mutableStateOf(false) }
 
                 // Detect if the view is in split view
                 val activity = this@NoteEditViewActivity
-                val isInSplit by remember {
-                    SplitController.getInstance(activity)
-                        .splitInfoList(activity)
-                        .map { splits -> splits.any { it.contains(activity) } }
-                }.collectAsState(
-                    initial = ActivityEmbeddingController.getInstance(activity).isActivityEmbedded(activity)
-                )
 
                 EditViewScreen(
                     isExistingNote = isExistingNote,
@@ -106,7 +125,11 @@ class NoteEditViewActivity : ComponentActivity() {
                     onDeleteConfirmed = {viewModel.deleteNote { finish() } },
                     onRecoverClick = { viewModel.restoreNote { finish() } },
                     onShowMenuChange = { showMenu = it },
-                    showMenu = showMenu
+                    showDrawer = showMenu,
+                    isExpanded = isExpanded,
+                    onToggleExpand = if (OpenNoteState.isExpandSupported) {
+                        { OpenNoteState.toggleEditorExpanded(activity) }
+                    } else null
                 )
             }
         }

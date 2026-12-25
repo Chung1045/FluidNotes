@@ -1,12 +1,10 @@
 package com.chung.fluidnotes.utils
 
 import androidx.activity.compose.LocalActivity
-import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
-import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.window.layout.WindowMetricsCalculator
 
 private class LastRef<T>(var value: T)
 
@@ -22,7 +20,7 @@ fun <T> rememberLastNonEmpty(list: List<T>): List<T> {
 }
 
 @Composable
-fun isLargeDevice(): Boolean {
+fun isLargeWindow(): Boolean {
     val configuration = LocalConfiguration.current
     // Use smallestScreenWidthDp to get a stable indicator of device class
     // (e.g., typically >= 600dp for tablets/foldables)
@@ -31,11 +29,14 @@ fun isLargeDevice(): Boolean {
     return smallestWidth >= 600
 }
 
-@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun getUIScale(): Float {
-    val activity = LocalActivity.current
-    val windowSizeClass = activity?.let { calculateWindowSizeClass(it) }
-    val isTablet = windowSizeClass?.widthSizeClass != WindowWidthSizeClass.Compact
-    return if (isTablet) 1.05f else 1f
+    val activity = LocalActivity.current ?: return 1f
+    val configuration = LocalConfiguration.current
+    val widthDp = remember(configuration) {
+        val bounds = WindowMetricsCalculator.getOrCreate()
+            .computeMaximumWindowMetrics(activity).bounds
+        bounds.width() / activity.resources.displayMetrics.density
+    }
+    return if (widthDp >= 600f) 0.95f else 1f
 }
